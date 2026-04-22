@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Entra Agent Identity Manager</title>
+<style>
+  :root {
+    --blue:     #0078D4;
+    --blue-dk:  #005A9E;
+    --blue-lt:  #EFF6FC;
+    --green:    #107C10;
+    --green-lt: #DFF6DD;
+    --red:      #D13438;
+    --red-lt:   #FDE7E9;
+    --amber:    #C19B00;
+    --amber-lt: #FFF4CE;
+    --text:     #201F1E;
+    --muted:    #605E5C;
+    --border:   #D2D0CE;
+    --bg:       #F3F2F1;
+    --card:     #FFFFFF;
+    --radius:   8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── Header ─────────────────────────────────────────────── */
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  }
+  header h1 { font-size: 18px; font-weight: 600; letter-spacing: .2px; }
+  header .logo { font-size: 22px; }
+
+  /* ── Main container ──────────────────────────────────────── */
+  main {
+    max-width: 720px;
+    margin: 40px auto;
+    padding: 0 20px 60px;
+  }
+
+  /* ── Card ────────────────────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    padding: 32px;
+  }
+
+  /* ── Screen visibility ───────────────────────────────────── */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ── Breadcrumb progress bar ─────────────────────────────── */
+  .wizard-steps {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 28px;
+    font-size: 13px;
+  }
+  .wizard-step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .wizard-step.active { color: var(--blue); font-weight: 600; }
+  .wizard-step.done   { color: var(--green); }
+  .wizard-step .dot {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .wizard-step.active .dot { border-color: var(--blue); background: var(--blue); color: white; }
+  .wizard-step.done .dot   { border-color: var(--green); background: var(--green); color: white; }
+  .wizard-step .sep { width: 32px; height: 2px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
+  .wizard-step.done ~ .wizard-step .sep { background: var(--green); }
+
+  /* ── Section title ───────────────────────────────────────── */
+  .section-title {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .section-sub {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 28px;
+  }
+
+  /* ── Home cards ──────────────────────────────────────────── */
+  .home-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 8px;
+  }
+  .choice-card {
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s, transform .1s;
+    text-align: center;
+  }
+  .choice-card:hover {
+    border-color: var(--blue);
+    box-shadow: 0 4px 16px rgba(0,120,212,.12);
+    transform: translateY(-2px);
+  }
+  .choice-card .icon { font-size: 36px; margin-bottom: 14px; }
+  .choice-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .choice-card p  { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 20px; }
+  .choice-card .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--blue-lt);
+    color: var(--blue);
+    margin-bottom: 16px;
+  }
+
+  /* ── Form ────────────────────────────────────────────────── */
+  .form-group { margin-bottom: 20px; }
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  label .req { color: var(--red); margin-left: 2px; }
+  label .opt { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 4px; }
+
+  input[type="text"],
+  input[type="password"] {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .15s;
+  }
+  input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(0,120,212,.15); }
+  input.error-field { border-color: var(--red); }
+
+  .input-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ── Buttons ─────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    transition: background .15s, opacity .15s;
+  }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .btn-primary   { background: var(--blue); color: white; }
+  .btn-primary:hover:not(:disabled)   { background: var(--blue-dk); }
+  .btn-secondary { background: white; color: var(--blue); border: 1.5px solid var(--blue); }
+  .btn-secondary:hover:not(:disabled) { background: var(--blue-lt); }
+  .btn-ghost     { background: transparent; color: var(--muted); }
+  .btn-ghost:hover:not(:disabled)     { background: var(--bg); color: var(--text); }
+  .btn-success   { background: var(--green); color: white; }
+
+  .btn-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 28px;
+    gap: 12px;
+  }
+  .btn-row-right { justify-content: flex-end; }
+
+  /* ── Device code box ─────────────────────────────────────── */
+  .device-box {
+    background: var(--blue-lt);
+    border: 1px solid #C7E0F4;
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .device-box p { font-size: 14px; color: var(--muted); margin-bottom: 16px; }
+  .device-step { margin-bottom: 16px; }
+  .device-step .label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .device-step .value-row {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .device-step a, .url-display {
+    font-size: 14px;
+    color: var(--blue);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .device-step a:hover { text-decoration: underline; }
+
+  .code-display {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    color: var(--blue);
+    font-family: 'Courier New', monospace;
+  }
+
+  .btn-copy {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 3px;
+    background: white;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    color: var(--blue);
+    font-weight: 600;
+    transition: background .1s;
+  }
+  .btn-copy:hover { background: var(--blue-lt); }
+  .btn-copy.copied { background: var(--green-lt); color: var(--green); border-color: var(--green); }
+
+  /* ── Waiting / spinner ───────────────────────────────────── */
+  .waiting-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2.5px solid var(--border);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .timer { font-size: 12px; color: var(--amber); font-weight: 600; margin-left: 4px; }
+
+  /* ── Step progress list ──────────────────────────────────── */
+  .step-list { margin: 16px 0 24px; }
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--bg);
+    font-size: 14px;
+  }
+  .step-item:last-child { border-bottom: none; }
+  .step-icon { font-size: 18px; width: 24px; text-align: center; flex-shrink: 0; }
+  .step-name  { flex: 1; }
+  .step-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .badge-pending    { background: var(--bg); color: var(--muted); }
+  .badge-in_progress { background: var(--blue-lt); color: var(--blue); }
+  .badge-done       { background: var(--green-lt); color: var(--green); }
+  .badge-error      { background: var(--red-lt); color: var(--red); }
+
+  /* ── Result / success ────────────────────────────────────── */
+  .result-header {
+    text-align: center;
+    padding: 20px 0 28px;
+  }
+  .result-header .emoji { font-size: 48px; margin-bottom: 12px; }
+  .result-header h2 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .result-header p  { font-size: 14px; color: var(--muted); }
+
+  .result-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .result-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg);
+    border-radius: 6px;
+    padding: 10px 14px;
+  }
+  .result-row .r-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    width: 160px;
+    flex-shrink: 0;
+  }
+  .result-row .r-value {
+    font-size: 13px;
+    font-family: 'Courier New', monospace;
+    color: var(--text);
+    flex: 1;
+    word-break: break-all;
+  }
+
+  .alert {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  .alert-warning { background: var(--amber-lt); color: #7A5C00; border-left: 3px solid var(--amber); }
+  .alert-info    { background: var(--blue-lt); color: var(--blue-dk); border-left: 3px solid var(--blue); }
+  .alert-error   { background: var(--red-lt); color: var(--red); border-left: 3px solid var(--red); }
+
+  /* ── Back button ─────────────────────────────────────────── */
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--blue);
+    cursor: pointer;
+    background: none;
+    border: none;
+    font-family: inherit;
+    padding: 0;
+    margin-bottom: 20px;
+    font-weight: 600;
+  }
+  .back-btn:hover { text-decoration: underline; }
+
+  .input-hint code {
+    background: #EDEBE9;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-family: 'Courier New', monospace;
+  }
+
+  /* ── Tenant lookup modal ─────────────────────────────────── */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.4);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 500;
+  }
+  .modal-backdrop.hidden { display: none; }
+  .modal {
+    background: white;
+    border-radius: var(--radius);
+    padding: 28px;
+    width: 420px;
+    max-width: 95vw;
+    box-shadow: 0 8px 32px rgba(0,0,0,.2);
+  }
+  .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .modal p  { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+  .lookup-row { display: flex; gap: 8px; }
+  .lookup-row input { flex: 1; }
+  .lookup-result {
+    margin-top: 14px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    display: none;
+  }
+  .lookup-result.success { background: var(--green-lt); color: var(--green); display: block; }
+  .lookup-result.error   { background: var(--red-lt);   color: var(--red);   display: block; }
+  .lookup-tenant-id { font-family: monospace; font-weight: 700; word-break: break-all; }
+
+  /* ── Error toast ─────────────────────────────────────────── */
+  #toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--red);
+    color: white;
+    padding: 12px 24px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 4px 16px rgba(0,0,0,.2);
+    transition: transform .3s ease;
+    z-index: 999;
+    max-width: 480px;
+    text-align: center;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  .btn-lookup {
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 3px;
+    background: var(--blue-lt);
+    border: 1px solid #C7E0F4;
+    color: var(--blue);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: inherit;
+  }
+  .btn-lookup:hover { background: #D0E8F8; }
+  .tenant-input-row { display: flex; gap: 8px; align-items: center; }
+  .tenant-input-row input { flex: 1; }
+
+  /* ── Responsive ──────────────────────────────────────────── */
+  @media (max-width: 520px) {
+    .home-grid { grid-template-columns: 1fr; }
+    .result-row { flex-direction: column; align-items: flex-start; }
+    .result-row .r-label { width: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">🤖</span>
+  <h1>Entra Agent Identity Manager</h1>
+</header>
+
+<main>
+  <div class="card">
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Home
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-home" class="screen active">
+      <div class="section-title">What would you like to do?</div>
+      <div class="section-sub">Create a Blueprint and its Agent Identities for the Microsoft Entra autonomous agent OAuth flow.</div>
+
+      <div class="home-grid">
+        <div class="choice-card" onclick="showScreen('screen-bp-form')">
+          <div class="icon">📋</div>
+          <h3>Create Blueprint</h3>
+          <p>Register a new Agent Identity Blueprint — the parent app that holds credentials and spawns agent identities.</p>
+          <button class="btn btn-primary" style="width:100%">Get Started →</button>
+        </div>
+        <div class="choice-card" onclick="openAgentFormFresh()">
+          <div class="icon">🤖</div>
+          <h3>Create Agent Identity</h3>
+          <p>Create an Agent Identity under an existing Blueprint. Sign in once — no secrets required.</p>
+          <button class="btn btn-secondary" style="width:100%">Get Started →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Blueprint Form
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-bp-form" class="screen">
+      <button class="back-btn" onclick="showScreen('screen-home')">← Back</button>
+
+      <div id="wizard-bp" class="wizard-steps">
+        <div class="wizard-step active" id="wstep-bp-1">
+          <span class="dot">1</span><span>Details</span>
+        </div>
+        <div class="wizard-step" id="wstep-bp-2" style="display:flex">
+          <span class="sep"></span><span class="dot">2</span><span>Sign In</span>
+        </div>
+        <div class="wizard-step" id="wstep-bp-3" style="display:flex">
+          <span class="sep"></span><span class="dot">3</span><span>Creating</span>
+        </div>
+        <div class="wizard-step" id="wstep-bp-4" style="display:flex">
+          <span class="sep"></span><span class="dot">4</span><span>Done</span>
+        </div>
+      </div>
+
+      <div class="section-title">Blueprint Details</div>
+      <div class="section-sub">Provide your tenant information. You'll sign in with an admin account in the next step.</div>
+
+      <div class="form-group">
+        <label>Tenant ID <span class="req">*</span></label>
+        <div class="tenant-input-row">
+          <input type="text" id="bp-tenant-id" placeholder="e.g. xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+          <button class="btn-lookup" onclick="openLookup('bp-tenant-id')">🔍 Lookup</button>
+        </div>
+        <div class="input-hint">Your Microsoft Entra tenant ID (GUID) — or click Lookup to find it by domain</div>
+      </div>
+
+      <div class="form-group">
+        <label>Blueprint Display Name <span class="req">*</span></label>
+        <input type="text" id="bp-display-name" placeholder="e.g. My Autonomous Agent Blueprint" />
+      </div>
+
+      <div class="form-group">
+        <label>Admin User ID <span class="opt">(optional)</span></label>
+        <input type="text" id="bp-admin-user-id" placeholder="e.g. xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+        <div class="input-hint">Object ID of the admin signing in — used as Blueprint sponsor. Auto-detected if left blank.</div>
+      </div>
+
+      <div class="form-group">
+        <label>CLI App Client ID <span class="opt">(optional)</span></label>
+        <input type="text" id="bp-client-id" placeholder="Leave blank to use default Frontier app" />
+        <div class="input-hint">Must be a public client app registered in your tenant with the required Agent API permissions. Leave blank if using the Frontier test tenant.</div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="showScreen('screen-home')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitBlueprintForm()">Continue — Sign In →</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Blueprint — Device Code Auth
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-bp-auth" class="screen">
+      <div id="wizard-bp-auth" class="wizard-steps">
+        <div class="wizard-step done">  <span class="dot">✓</span><span>Details</span></div>
+        <div class="wizard-step active"><span class="sep"></span><span class="dot">2</span><span>Sign In</span></div>
+        <div class="wizard-step">       <span class="sep"></span><span class="dot">3</span><span>Creating</span></div>
+        <div class="wizard-step">       <span class="sep"></span><span class="dot">4</span><span>Done</span></div>
+      </div>
+
+      <div class="section-title">Sign In Required</div>
+      <div class="section-sub">Use your admin account to authorise Blueprint creation.</div>
+
+      <div class="device-box">
+        <div class="device-step">
+          <div class="label">① Go to</div>
+          <div class="value-row">
+            <a id="auth-url" href="#" target="_blank">https://microsoft.com/devicelogin</a>
+            <button class="btn-copy" onclick="copyText(document.getElementById('auth-url').href, this)">Copy</button>
+            <a id="auth-open-btn" href="#" target="_blank" class="btn btn-secondary" style="font-size:12px;padding:4px 10px;text-decoration:none">Open ↗</a>
+          </div>
+        </div>
+        <div class="device-step">
+          <div class="label">② Enter this code</div>
+          <div class="value-row">
+            <span id="auth-code" class="code-display">------</span>
+            <button class="btn-copy" onclick="copyText(document.getElementById('auth-code').textContent.trim(), this)">Copy</button>
+          </div>
+        </div>
+        <div class="waiting-row">
+          <div class="spinner"></div>
+          <span>Waiting for sign-in…</span>
+          <span class="timer" id="auth-timer"></span>
+        </div>
+      </div>
+
+      <div class="alert alert-info">
+        <span>ℹ️</span>
+        <span>Sign in with a <strong>Global Administrator</strong> or <strong>Application Administrator</strong> account in your tenant. The session will proceed automatically once you complete the sign-in.</span>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Blueprint — Creating Progress
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-bp-progress" class="screen">
+      <div class="wizard-steps">
+        <div class="wizard-step done">  <span class="dot">✓</span><span>Details</span></div>
+        <div class="wizard-step done">  <span class="sep"></span><span class="dot">✓</span><span>Sign In</span></div>
+        <div class="wizard-step active"><span class="sep"></span><span class="dot">3</span><span>Creating</span></div>
+        <div class="wizard-step">       <span class="sep"></span><span class="dot">4</span><span>Done</span></div>
+      </div>
+
+      <div class="section-title">Creating Blueprint Resources</div>
+      <div class="section-sub">Please wait while we set up your Agent Identity Blueprint…</div>
+
+      <div class="step-list" id="bp-step-list">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="waiting-row">
+        <div class="spinner"></div>
+        <span id="progress-current-step">Working…</span>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Blueprint — Success
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-bp-success" class="screen">
+      <div class="wizard-steps">
+        <div class="wizard-step done"><span class="dot">✓</span><span>Details</span></div>
+        <div class="wizard-step done"><span class="sep"></span><span class="dot">✓</span><span>Sign In</span></div>
+        <div class="wizard-step done"><span class="sep"></span><span class="dot">✓</span><span>Creating</span></div>
+        <div class="wizard-step done active"><span class="sep"></span><span class="dot">✓</span><span>Done</span></div>
+      </div>
+
+      <div class="result-header">
+        <div class="emoji">🎉</div>
+        <h2>Blueprint Created Successfully!</h2>
+        <p>Your Agent Identity Blueprint is ready in Entra.</p>
+      </div>
+
+      <div class="alert alert-warning">
+        ⚠️ <strong>Save your Client Secret now</strong> — it will not be shown again after you leave this page.
+      </div>
+
+      <div class="result-grid" id="bp-result-grid">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="showScreen('screen-home')">← Start Over</button>
+        <button class="btn btn-primary" onclick="goToAgentFormFromBlueprint()">Create Agent Identity →</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Blueprint — Error
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-bp-error" class="screen">
+      <div class="result-header">
+        <div class="emoji">❌</div>
+        <h2>Blueprint Creation Failed</h2>
+      </div>
+      <div class="alert alert-error" id="bp-error-msg"></div>
+      <div class="btn-row btn-row-right">
+        <button class="btn btn-ghost" onclick="showScreen('screen-home')">← Start Over</button>
+        <button class="btn btn-primary" onclick="showScreen('screen-bp-form')">Try Again</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Agent Identity Form
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-agent-form" class="screen">
+      <button class="back-btn" onclick="showScreen('screen-home')">← Back</button>
+
+      <div class="wizard-steps">
+        <div class="wizard-step active"><span class="dot">1</span><span>Details</span></div>
+        <div class="wizard-step"><span class="sep"></span><span class="dot">2</span><span>Creating</span></div>
+        <div class="wizard-step"><span class="sep"></span><span class="dot">3</span><span>Done</span></div>
+      </div>
+
+      <div class="section-title">Create Agent Identity</div>
+
+      <!-- Simple mode: shown when coming from Blueprint success -->
+      <div id="agent-simple-mode">
+        <div class="section-sub">Your Blueprint is ready. Just give your agent a name.</div>
+        <div class="alert alert-info" id="agent-blueprint-banner" style="margin-bottom:24px">
+          📋 <span id="agent-blueprint-label">Blueprint: —</span>
+        </div>
+        <div class="form-group">
+          <label>Agent Display Name <span class="req">*</span></label>
+          <input type="text" id="agent-display-name" placeholder="e.g. CXE Autonomous Agent" />
+        </div>
+      </div>
+
+      <!-- Advanced mode: shown when coming fresh (no prior blueprint session) -->
+      <div id="agent-advanced-mode" style="display:none">
+        <div class="section-sub">Enter your Tenant ID, Blueprint App ID, and the agent name. We'll handle the rest automatically — no secret required.</div>
+        <div class="form-group">
+          <label>Tenant ID <span class="req">*</span></label>
+          <div class="tenant-input-row">
+            <input type="text" id="agent-tenant-id" placeholder="e.g. xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+            <button class="btn-lookup" onclick="openLookup('agent-tenant-id')">🔍 Lookup</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Blueprint App ID <span class="req">*</span></label>
+          <input type="text" id="agent-bp-app-id" placeholder="e.g. 10eca769-0517-43bd-82a1-23de76ac9478" />
+          <div class="input-hint">Entra Admin Center → App Registrations → your Blueprint → <strong>Application (client) ID</strong></div>
+        </div>
+        <div class="form-group">
+          <label>Agent Display Name <span class="req">*</span></label>
+          <input type="text" id="agent-display-name-adv" placeholder="e.g. CXE Autonomous Agent" />
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="showScreen('screen-home')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitAgentForm()">Create Agent Identity →</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Agent Identity — Device Code Auth (fresh path)
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-agent-auth" class="screen">
+      <div class="wizard-steps">
+        <div class="wizard-step done">  <span class="dot">✓</span><span>Details</span></div>
+        <div class="wizard-step active"><span class="sep"></span><span class="dot">2</span><span>Sign In</span></div>
+        <div class="wizard-step">       <span class="sep"></span><span class="dot">3</span><span>Creating</span></div>
+        <div class="wizard-step">       <span class="sep"></span><span class="dot">4</span><span>Done</span></div>
+      </div>
+
+      <div class="section-title">Sign In Required</div>
+      <div class="section-sub">Sign in once — we'll handle the Blueprint credential automatically.</div>
+
+      <div class="device-box">
+        <div class="device-step">
+          <div class="label">① Go to</div>
+          <div class="value-row">
+            <a id="agent-auth-url" href="#" target="_blank">https://microsoft.com/devicelogin</a>
+            <button class="btn-copy" onclick="copyText(document.getElementById('agent-auth-url').href, this)">Copy</button>
+            <a id="agent-auth-open" href="#" target="_blank" class="btn btn-secondary" style="font-size:12px;padding:4px 10px;text-decoration:none">Open ↗</a>
+          </div>
+        </div>
+        <div class="device-step">
+          <div class="label">② Enter this code</div>
+          <div class="value-row">
+            <span id="agent-auth-code" class="code-display">------</span>
+            <button class="btn-copy" onclick="copyText(document.getElementById('agent-auth-code').textContent.trim(), this)">Copy</button>
+          </div>
+        </div>
+        <div class="waiting-row">
+          <div class="spinner"></div>
+          <span>Waiting for sign-in…</span>
+          <span class="timer" id="agent-auth-timer"></span>
+        </div>
+      </div>
+
+      <div class="alert alert-info">
+        <span>ℹ️</span>
+        <span>Sign in as an <strong>owner</strong> of the Blueprint app registration. After sign-in, we'll automatically create a temporary credential, create your Agent Identity, then delete the credential.</span>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Agent Identity — Progress (fresh path)
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-agent-progress" class="screen">
+      <div class="wizard-steps">
+        <div class="wizard-step done">  <span class="dot">✓</span><span>Details</span></div>
+        <div class="wizard-step done">  <span class="sep"></span><span class="dot">✓</span><span>Sign In</span></div>
+        <div class="wizard-step active"><span class="sep"></span><span class="dot">3</span><span>Creating</span></div>
+        <div class="wizard-step">       <span class="sep"></span><span class="dot">4</span><span>Done</span></div>
+      </div>
+
+      <div class="section-title">Creating Agent Identity</div>
+      <div class="section-sub">Automatically managing credentials and calling the Graph API…</div>
+
+      <div class="step-list" id="agent-step-list"></div>
+
+      <div class="waiting-row">
+        <div class="spinner"></div>
+        <span id="agent-progress-current">Working…</span>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Agent Identity — Creating (simple / post-blueprint path)
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-agent-creating" class="screen">
+      <div class="wizard-steps">
+        <div class="wizard-step done">  <span class="dot">✓</span><span>Details</span></div>
+        <div class="wizard-step active"><span class="sep"></span><span class="dot">2</span><span>Creating</span></div>
+        <div class="wizard-step">       <span class="sep"></span><span class="dot">3</span><span>Done</span></div>
+      </div>
+      <div class="section-title">Creating Agent Identity</div>
+      <div class="section-sub">Acquiring blueprint token and calling the Graph API…</div>
+      <div class="step-list">
+        <div class="step-item"><span class="step-icon"><div class="spinner" style="width:16px;height:16px;margin:0 auto"></div></span><span class="step-name">Acquiring Blueprint Token</span></div>
+        <div class="step-item"><span class="step-icon">⏳</span><span class="step-name">Creating Agent Identity in Graph</span></div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Agent Identity — Success
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-agent-success" class="screen">
+      <div class="wizard-steps">
+        <div class="wizard-step done"><span class="dot">✓</span><span>Details</span></div>
+        <div class="wizard-step done"><span class="sep"></span><span class="dot">✓</span><span>Creating</span></div>
+        <div class="wizard-step done active"><span class="sep"></span><span class="dot">✓</span><span>Done</span></div>
+      </div>
+
+      <div class="result-header">
+        <div class="emoji">🎉</div>
+        <h2>Agent Identity Created!</h2>
+        <p>Your autonomous agent is ready. Verify it in <strong>Entra Admin Center → Applications → Agent IDs</strong>.</p>      </div>
+
+      <div class="result-grid" id="agent-result-grid">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="showScreen('screen-home')">← Home</button>
+        <button class="btn btn-primary" onclick="showScreen('screen-agent-form')">Create Another</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         SCREEN: Agent Identity — Error
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="screen-agent-error" class="screen">
+      <div class="result-header">
+        <div class="emoji">❌</div>
+        <h2>Agent Identity Creation Failed</h2>
+      </div>
+      <div class="alert alert-error" id="agent-error-msg"></div>
+      <div class="btn-row btn-row-right">
+        <button class="btn btn-ghost" onclick="showScreen('screen-home')">← Home</button>
+        <button class="btn btn-primary" onclick="showScreen('screen-agent-form')">Try Again</button>
+      </div>
+    </div>
+
+  </div><!-- /card -->
+</main>
+
+<div id="lookup-modal" class="modal-backdrop hidden" onclick="closeLookupOnBackdrop(event)">
+  <div class="modal">
+    <h3>🔍 Look Up Tenant ID</h3>
+    <p>Enter your tenant's domain name and we'll fetch the Tenant ID automatically.</p>
+    <div class="lookup-row">
+      <input type="text" id="lookup-domain"
+             placeholder="e.g. contoso.onmicrosoft.com"
+             onkeydown="if(event.key==='Enter') doLookup()" />
+      <button class="btn btn-primary" onclick="doLookup()" id="lookup-btn">Look Up</button>
+    </div>
+    <div id="lookup-result" class="lookup-result"></div>
+    <div class="btn-row" style="margin-top:20px">
+      <button class="btn btn-ghost" onclick="closeLookup()">Cancel</button>
+      <button class="btn btn-success" id="lookup-use-btn" onclick="useLookupResult()" style="display:none">Use This Tenant ID ✓</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const API = 'http://localhost:8000';
+  let pollTimer = null;
+  let countdownTimer = null;
+  let currentSession = null;
+  let lastBlueprintResult = null;
+  let lastResolvedUserId  = null;   // user ID resolved during blueprint auth
+
+  // ── Secret field helpers ───────────────────────────────────────────────────
+  const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  function validateSecret(input) {
+    const warning = document.getElementById('secret-guid-warning');
+    warning.style.display = GUID_RE.test(input.value.trim()) ? 'block' : 'none';
+  }
+
+  function toggleSecretVisibility() {
+    const inp = document.getElementById('agent-bp-secret');
+    const btn = document.getElementById('secret-toggle-btn');
+    if (inp.type === 'password') { inp.type = 'text';     btn.textContent = '🙈 Hide'; }
+    else                         { inp.type = 'password'; btn.textContent = '👁 Show'; }
+  }
+
+  // ── Tenant ID Lookup ───────────────────────────────────────────────────────
+  let lookupTargetId = null;
+  let resolvedTenantId = null;
+
+  function openLookup(targetInputId) {
+    lookupTargetId = targetInputId;
+    resolvedTenantId = null;
+    document.getElementById('lookup-domain').value = '';
+    document.getElementById('lookup-result').className = 'lookup-result';
+    document.getElementById('lookup-result').innerHTML = '';
+    document.getElementById('lookup-use-btn').style.display = 'none';
+    document.getElementById('lookup-modal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('lookup-domain').focus(), 50);
+  }
+
+  function closeLookup() {
+    document.getElementById('lookup-modal').classList.add('hidden');
+  }
+
+  function closeLookupOnBackdrop(e) {
+    if (e.target === document.getElementById('lookup-modal')) closeLookup();
+  }
+
+  async function doLookup() {
+    const domain = document.getElementById('lookup-domain').value.trim();
+    if (!domain) { showToast('Enter a domain name first.'); return; }
+
+    const btn = document.getElementById('lookup-btn');
+    btn.disabled = true;
+    btn.textContent = 'Looking up…';
+
+    const resultEl = document.getElementById('lookup-result');
+    resultEl.className = 'lookup-result';
+    resultEl.innerHTML = '';
+    document.getElementById('lookup-use-btn').style.display = 'none';
+
+    try {
+      const resp = await fetch(`${API}/api/resolve-tenant?domain=${encodeURIComponent(domain)}`);
+      const data = await resp.json();
+
+      if (!resp.ok) {
+        resultEl.className = 'lookup-result error';
+        resultEl.innerHTML = `❌ ${data.detail || 'Could not resolve tenant.'}`;
+      } else {
+        resolvedTenantId = data.tenant_id;
+        resultEl.className = 'lookup-result success';
+        resultEl.innerHTML = `✅ Tenant found!<br><span class="lookup-tenant-id">${data.tenant_id}</span>`;
+        document.getElementById('lookup-use-btn').style.display = 'inline-flex';
+      }
+    } catch (e) {
+      resultEl.className = 'lookup-result error';
+      resultEl.innerHTML = `❌ Network error: ${e.message}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Look Up';
+    }
+  }
+
+  function useLookupResult() {
+    if (resolvedTenantId && lookupTargetId) {
+      document.getElementById(lookupTargetId).value = resolvedTenantId;
+      document.getElementById(lookupTargetId).classList.remove('error-field');
+    }
+    closeLookup();
+  }
+
+  // ── Screen navigation ──────────────────────────────────────────────────────
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  // ── Copy to clipboard ──────────────────────────────────────────────────────
+  function copyText(text, btn) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (btn) {
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+      }
+    });
+  }
+
+  // ── Toast error ────────────────────────────────────────────────────────────
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 4000);
+  }
+
+  // ── Validate field ─────────────────────────────────────────────────────────
+  function required(id) {
+    const el = document.getElementById(id);
+    const v  = el.value.trim();
+    if (!v) { el.classList.add('error-field'); el.focus(); return null; }
+    el.classList.remove('error-field');
+    return v;
+  }
+
+  // ── Blueprint flow ─────────────────────────────────────────────────────────
+  async function submitBlueprintForm() {
+    const tenantId    = required('bp-tenant-id');
+    const displayName = required('bp-display-name');
+    if (!tenantId || !displayName) { showToast('Please fill in all required fields.'); return; }
+
+    const clientId = document.getElementById('bp-client-id').value.trim() || undefined;
+
+    const adminUserId = document.getElementById('bp-admin-user-id').value.trim() || undefined;
+
+    showScreen('screen-bp-auth');
+
+    try {
+      const resp = await fetch(`${API}/api/blueprint/initiate`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ tenant_id: tenantId, display_name: displayName, ...(clientId && { client_id: clientId }), ...(adminUserId && { admin_user_id: adminUserId }) }),
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        showScreen('screen-bp-error');
+        document.getElementById('bp-error-msg').textContent = err.detail || 'Failed to start authentication.';
+        return;
+      }
+
+      const data = await resp.json();
+      currentSession = data.session_id;
+
+      // Show device code
+      document.getElementById('auth-url').href        = data.verification_uri;
+      document.getElementById('auth-url').textContent  = data.verification_uri;
+      document.getElementById('auth-open-btn').href    = data.verification_uri;
+      document.getElementById('auth-code').textContent = data.user_code;
+
+      // Countdown timer
+      let remaining = data.expires_in || 900;
+      clearInterval(countdownTimer);
+      countdownTimer = setInterval(() => {
+        remaining--;
+        const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+        const s = String(remaining % 60).padStart(2, '0');
+        document.getElementById('auth-timer').textContent = `(expires in ${m}:${s})`;
+        if (remaining <= 0) clearInterval(countdownTimer);
+      }, 1000);
+
+      // Start polling
+      startPolling();
+
+    } catch (e) {
+      showScreen('screen-bp-error');
+      document.getElementById('bp-error-msg').textContent = `Network error: ${e.message}`;
+    }
+  }
+
+  function startPolling() {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(pollBlueprintStatus, 2000);
+  }
+
+  async function pollBlueprintStatus() {
+    if (!currentSession) return;
+    try {
+      const resp = await fetch(`${API}/api/blueprint/status/${currentSession}`);
+      const data = await resp.json();
+
+      if (data.status === 'awaiting_auth') return; // still waiting
+
+      if (data.status === 'creating' || data.status === 'authenticated') {
+        clearInterval(countdownTimer);
+        showScreen('screen-bp-progress');
+        renderStepList(data.steps);
+        document.getElementById('progress-current-step').textContent = data.current_step + '…';
+        return;
+      }
+
+      if (data.status === 'completed') {
+        clearInterval(pollTimer);
+        clearInterval(countdownTimer);
+        lastBlueprintResult = data.result;
+        lastResolvedUserId  = data.result.sponsor_user_id || null;
+        showBlueprintSuccess(data.result);
+        return;
+      }
+
+      if (data.status === 'error') {
+        clearInterval(pollTimer);
+        clearInterval(countdownTimer);
+        showScreen('screen-bp-error');
+        document.getElementById('bp-error-msg').textContent = data.error || 'An unknown error occurred.';
+      }
+
+    } catch (e) { /* network blip — keep polling */ }
+  }
+
+  function renderStepList(steps) {
+    const iconMap   = { pending: '⏳', in_progress: '🔄', done: '✅', error: '❌' };
+    const badgeMap  = { pending: 'Pending', in_progress: 'In Progress…', done: 'Done', error: 'Error' };
+    const container = document.getElementById('bp-step-list');
+    container.innerHTML = steps.map(s => `
+      <div class="step-item">
+        <span class="step-icon">${iconMap[s.status] || '⏳'}</span>
+        <span class="step-name">${s.name}</span>
+        <span class="step-badge badge-${s.status}">${badgeMap[s.status] || s.status}</span>
+      </div>
+    `).join('');
+  }
+
+  function showBlueprintSuccess(result) {
+    showScreen('screen-bp-success');
+    const rows = [
+      { label: 'Blueprint App ID',      value: result.blueprint_app_id },
+      { label: 'Blueprint Object ID',   value: result.blueprint_obj_id },
+      { label: 'Client Secret',         value: result.blueprint_secret, secret: true },
+      { label: 'Service Principal ID',  value: result.service_principal_id },
+    ];
+    document.getElementById('bp-result-grid').innerHTML = rows.map(r => `
+      <div class="result-row">
+        <span class="r-label">${r.label}</span>
+        <span class="r-value">${r.secret ? '●'.repeat(12) + r.value.slice(-4) : r.value}</span>
+        <button class="btn-copy" onclick="copyText('${r.value}', this)">Copy</button>
+      </div>
+    `).join('');
+  }
+
+  function goToAgentFormFromBlueprint() {
+    document.getElementById('agent-simple-mode').style.display  = 'block';
+    document.getElementById('agent-advanced-mode').style.display = 'none';
+    if (lastBlueprintResult) {
+      document.getElementById('agent-blueprint-label').textContent =
+        `Blueprint: ${lastBlueprintResult.display_name} (${lastBlueprintResult.blueprint_app_id})`;
+      // Pre-fill hidden fields for the advanced form too
+      if (document.getElementById('agent-bp-app-id'))
+        document.getElementById('agent-bp-app-id').value = lastBlueprintResult.blueprint_app_id;
+      if (document.getElementById('agent-bp-obj-id'))
+        document.getElementById('agent-bp-obj-id').value = lastBlueprintResult.blueprint_obj_id;
+    }
+    showScreen('screen-agent-form');
+  }
+
+  function openAgentFormFresh() {
+    document.getElementById('agent-simple-mode').style.display   = 'none';
+    document.getElementById('agent-advanced-mode').style.display = 'block';
+    showScreen('screen-agent-form');
+  }
+
+  // ── Agent Identity flow ────────────────────────────────────────────────────
+  let agentSession = null;
+  let agentPollTimer = null;
+  let agentCountdownTimer = null;
+
+  async function submitAgentForm() {
+    const isSimple = document.getElementById('agent-simple-mode').style.display !== 'none';
+
+    if (isSimple) {
+      // ── Simple path: blueprint just created, use stored credentials ──────
+      const displayName = required('agent-display-name');
+      if (!displayName) { showToast('Please enter an Agent Display Name.'); return; }
+
+      showScreen('screen-agent-creating');
+      try {
+        const resp = await fetch(`${API}/api/agent-identity/create`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tenant_id:        document.getElementById('bp-tenant-id').value.trim(),
+            blueprint_app_id: lastBlueprintResult.blueprint_app_id,
+            blueprint_secret: lastBlueprintResult.blueprint_secret,
+            display_name:     displayName,
+            sponsor_user_id:  lastResolvedUserId,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) { showScreen('screen-agent-error'); document.getElementById('agent-error-msg').textContent = data.detail || 'Failed.'; return; }
+        showAgentSuccess({ agent_id: data.agent_id, blueprint_app_id: lastBlueprintResult.blueprint_app_id });
+      } catch (e) { showScreen('screen-agent-error'); document.getElementById('agent-error-msg').textContent = `Network error: ${e.message}`; }
+      return;
+    }
+
+    // ── Fresh path: use device code + auto-managed temp secret ───────────
+    const tenantId    = required('agent-tenant-id');
+    const bpAppId     = required('agent-bp-app-id');
+    const displayName = required('agent-display-name-adv');
+    if (!tenantId || !bpAppId || !displayName) { showToast('Please fill in all required fields.'); return; }
+
+    showScreen('screen-agent-auth');
+    try {
+      const resp = await fetch(`${API}/api/agent-identity/initiate`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenant_id: tenantId, blueprint_app_id: bpAppId, display_name: displayName }),
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        showScreen('screen-agent-error'); document.getElementById('agent-error-msg').textContent = err.detail || 'Failed to start auth.'; return;
+      }
+      const data = await resp.json();
+      agentSession = data.session_id;
+
+      document.getElementById('agent-auth-url').href        = data.verification_uri;
+      document.getElementById('agent-auth-url').textContent  = data.verification_uri;
+      document.getElementById('agent-auth-open').href        = data.verification_uri;
+      document.getElementById('agent-auth-code').textContent = data.user_code;
+
+      let remaining = data.expires_in || 900;
+      clearInterval(agentCountdownTimer);
+      agentCountdownTimer = setInterval(() => {
+        remaining--;
+        const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+        const s = String(remaining % 60).padStart(2, '0');
+        document.getElementById('agent-auth-timer').textContent = `(expires in ${m}:${s})`;
+        if (remaining <= 0) clearInterval(agentCountdownTimer);
+      }, 1000);
+
+      clearInterval(agentPollTimer);
+      agentPollTimer = setInterval(pollAgentStatus, 2000);
+
+    } catch (e) { showScreen('screen-agent-error'); document.getElementById('agent-error-msg').textContent = `Network error: ${e.message}`; }
+  }
+
+  async function pollAgentStatus() {
+    if (!agentSession) return;
+    try {
+      const resp = await fetch(`${API}/api/agent-identity/status/${agentSession}`);
+      const data = await resp.json();
+
+      if (data.status === 'awaiting_auth') return;
+
+      if (data.status === 'creating' || data.status === 'authenticated') {
+        clearInterval(agentCountdownTimer);
+        showScreen('screen-agent-progress');
+        renderAgentStepList(data.steps);
+        document.getElementById('agent-progress-current').textContent = data.current_step + '…';
+        return;
+      }
+      if (data.status === 'completed') {
+        clearInterval(agentPollTimer); clearInterval(agentCountdownTimer);
+        showAgentSuccess(data.result);
+        return;
+      }
+      if (data.status === 'error') {
+        clearInterval(agentPollTimer); clearInterval(agentCountdownTimer);
+        showScreen('screen-agent-error');
+        document.getElementById('agent-error-msg').textContent = data.error || 'Unknown error.';
+      }
+    } catch (e) { /* keep polling */ }
+  }
+
+  function renderAgentStepList(steps) {
+    const iconMap  = { pending: '⏳', in_progress: '🔄', done: '✅', error: '❌' };
+    const badgeMap = { pending: 'Pending', in_progress: 'In Progress…', done: 'Done', error: 'Error' };
+    document.getElementById('agent-step-list').innerHTML = steps.map(s => `
+      <div class="step-item">
+        <span class="step-icon">${iconMap[s.status] || '⏳'}</span>
+        <span class="step-name">${s.name}</span>
+        <span class="step-badge badge-${s.status}">${badgeMap[s.status] || s.status}</span>
+      </div>`).join('');
+  }
+
+  function showAgentSuccess(result) {
+    showScreen('screen-agent-success');
+    // result may come from either the simple path or the fresh (device code) path
+    const bpId    = result.blueprint_app_id
+                 || (lastBlueprintResult && lastBlueprintResult.blueprint_app_id)
+                 || document.getElementById('agent-bp-app-id')?.value.trim()
+                 || '—';
+    const agentId = result.agent_id || '—';
+    document.getElementById('agent-result-grid').innerHTML = [
+      { label: 'Blueprint ID', value: bpId },
+      { label: 'Agent ID',     value: agentId },
+    ].map(r => `
+      <div class="result-row">
+        <span class="r-label">${r.label}</span>
+        <span class="r-value">${r.value}</span>
+        <button class="btn-copy" onclick="copyText('${r.value}', this)">Copy</button>
+      </div>`).join('');
+  }
+</script>
+</body>
+</html>

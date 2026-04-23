@@ -1,0 +1,13 @@
+{
+  "_comment": "Copy this file to config.json and fill in your values. config.json is gitignored.",
+
+  "mode": "both",
+
+  "tenant_domain": "yourcompany.onmicrosoft.com",
+
+  "blueprint_name": "MyAgentBlueprint",
+
+  "agent_name": "MyAgent",
+
+  "blueprint_app_id": ""
+}

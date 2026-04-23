@@ -2,12 +2,19 @@
 """
 Entra Agent Identity — Demo CLI Script
 =======================================
-Run this script for a customer demo or repeated test runs.
-No web UI or server needed — pure terminal.
+Run interactively or fully autonomous via a config file.
 
 Usage:
-    pip install msal requests
-    python demo_cli.py
+    # Interactive (prompts for all inputs)
+    py demo_cli.py
+
+    # Autonomous (reads everything from config file)
+    py demo_cli.py --config config.json
+
+Config file modes:
+    "mode": "blueprint"       — create a Blueprint only
+    "mode": "agent-identity"  — create an Agent Identity under an existing Blueprint
+    "mode": "both"            — create Blueprint + Agent Identity (single sign-in)
 
 Works on Windows, Mac, Linux.
 """
@@ -15,6 +22,7 @@ Works on Windows, Mac, Linux.
 import sys
 import time
 import json
+import argparse
 import requests
 import msal
 
@@ -298,6 +306,57 @@ def create_agent_identity(tenant_id: str, blueprint_app_id: str, display_name: s
     }
 
 
+# ── Both: Blueprint + Agent Identity in one flow (no second sign-in) ──────────
+
+def create_agent_identity_from_credentials(
+    tenant_id: str,
+    blueprint_app_id: str,
+    blueprint_secret: str,
+    sponsor_user_id: str,
+    display_name: str,
+    blueprint_name: str,
+) -> dict:
+    """
+    Create an Agent Identity using already-known Blueprint credentials.
+    Used in 'both' mode — no second device-code sign-in needed.
+    """
+    print_step(f"Creating Agent Identity: '{display_name}' (using Blueprint credentials)")
+
+    bp_msal = msal.ConfidentialClientApplication(
+        blueprint_app_id,
+        authority=f"https://login.microsoftonline.com/{tenant_id}",
+        client_credential=blueprint_secret,
+    )
+    result = bp_msal.acquire_token_for_client(scopes=["https://graph.microsoft.com/.default"])
+    if "access_token" not in result:
+        print_err(f"Could not get Blueprint token: {result.get('error_description')}")
+
+    bp_headers = graph_headers(result["access_token"])
+    agent_body: dict = {
+        "displayName":              display_name,
+        "agentIdentityBlueprintId": blueprint_app_id,
+    }
+    if sponsor_user_id:
+        agent_body["sponsors@odata.bind"] = [f"{GRAPH_BASE}/v1.0/users/{sponsor_user_id}"]
+
+    r = requests.post(
+        f"{GRAPH_BASE}/beta/serviceprincipals/Microsoft.Graph.AgentIdentity",
+        headers=bp_headers, json=agent_body,
+    )
+    if not r.ok:
+        print_err(f"Agent Identity creation failed ({r.status_code}): {r.text}")
+
+    agent = r.json()
+    print_ok(f"Agent Identity created — ID: {agent.get('id')}")
+    return {
+        "agent_id":         agent.get("id"),
+        "display_name":     agent.get("displayName"),
+        "blueprint_app_id": blueprint_app_id,
+        "blueprint_name":   blueprint_name,
+        "tenant_id":        tenant_id,
+    }
+
+
 # ── Print Results ──────────────────────────────────────────────────────────────
 
 def print_blueprint_result(result: dict):
@@ -324,27 +383,123 @@ def print_agent_result(result: dict):
     print("═" * 60 + "\n")
 
 
+def print_both_result(bp_result: dict, agent_result: dict):
+    print("\n" + "═" * 60)
+    print("  🎉  BLUEPRINT + AGENT IDENTITY CREATED SUCCESSFULLY")
+    print("═" * 60)
+    print(f"  Blueprint Name    : {bp_result['display_name']}")
+    print(f"  Blueprint ID      : {bp_result['blueprint_app_id']}")
+    print(f"  Blueprint Secret  : {bp_result['blueprint_secret']}")
+    print()
+    print(f"  Agent Name        : {agent_result['display_name']}")
+    print(f"  Agent ID          : {agent_result['agent_id']}")
+    print()
+    print("  ⚠️  Save the Blueprint ID and Secret above.")
+    print("═" * 60 + "\n")
+
+
+# ── Config loader ──────────────────────────────────────────────────────────────
+
+def load_config(path: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except FileNotFoundError:
+        print(f"\n  ❌  Config file not found: {path}")
+        sys.exit(1)
+    except json.JSONDecodeError as e:
+        print(f"\n  ❌  Config file is not valid JSON: {e}")
+        sys.exit(1)
+
+    mode = cfg.get("mode", "").strip().lower()
+    if mode not in ("blueprint", "agent-identity", "both"):
+        print(f'\n  ❌  Config "mode" must be "blueprint", "agent-identity", or "both". Got: {mode!r}')
+        sys.exit(1)
+
+    required: dict = {
+        "blueprint":      ["tenant_domain", "blueprint_name"],
+        "agent-identity": ["tenant_domain", "blueprint_app_id", "agent_name"],
+        "both":           ["tenant_domain", "blueprint_name", "agent_name"],
+    }
+    for field in required[mode]:
+        if not cfg.get(field, "").strip():
+            print(f'\n  ❌  Config is missing required field "{field}" for mode "{mode}".')
+            sys.exit(1)
+
+    return cfg
+
+
 # ── Main ───────────────────────────────────────────────────────────────────────
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="Entra Agent Identity Manager — Demo CLI",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  py demo_cli.py                        # interactive mode
+  py demo_cli.py --config config.json   # autonomous mode (reads config.json)
+        """,
+    )
+    parser.add_argument("--config", metavar="FILE", help="Path to JSON config file for autonomous mode")
+    args = parser.parse_args()
+
     print()
     print("╔══════════════════════════════════════════════════════════╗")
     print("║     Entra Agent Identity Manager — Demo CLI              ║")
     print("╚══════════════════════════════════════════════════════════╝")
 
-    # ── What do you want to do? ───────────────────────────────────────────────
+    # ── Autonomous mode ───────────────────────────────────────────────────────
+    if args.config:
+        cfg = load_config(args.config)
+        mode = cfg["mode"].strip().lower()
+        print(f"\n  Mode : {mode.upper()}")
+        print(f"  Using config: {args.config}\n")
+
+        print_step(f"Resolving tenant ID for '{cfg['tenant_domain']}'")
+        tenant_id = resolve_tenant(cfg["tenant_domain"])
+        print_ok(f"Tenant ID: {tenant_id}")
+
+        if mode == "blueprint":
+            bp = create_blueprint(tenant_id, cfg["blueprint_name"])
+            print_blueprint_result(bp)
+
+        elif mode == "agent-identity":
+            ag = create_agent_identity(tenant_id, cfg["blueprint_app_id"], cfg["agent_name"])
+            print_agent_result(ag)
+
+        elif mode == "both":
+            # Create blueprint first — device code sign-in happens here (only once)
+            bp = create_blueprint(tenant_id, cfg["blueprint_name"])
+            print_blueprint_result(bp)
+
+            # Immediately create agent identity using the blueprint's own credentials
+            # No second sign-in needed — Blueprint secret was just created
+            ag = create_agent_identity_from_credentials(
+                tenant_id        = tenant_id,
+                blueprint_app_id = bp["blueprint_app_id"],
+                blueprint_secret = bp["blueprint_secret"],
+                sponsor_user_id  = bp["sponsor_user_id"],
+                display_name     = cfg["agent_name"],
+                blueprint_name   = bp["display_name"],
+            )
+            print_both_result(bp, ag)
+
+        return
+
+    # ── Interactive mode ──────────────────────────────────────────────────────
     print()
     print("  What would you like to do?")
     print("    [1]  Create a new Blueprint")
     print("    [2]  Create an Agent Identity (Blueprint already exists)")
+    print("    [3]  Create Blueprint + Agent Identity together (autonomous)")
     print()
-    choice = input("  Enter 1 or 2: ").strip()
+    choice = input("  Enter 1, 2, or 3: ").strip()
 
-    if choice not in ("1", "2"):
-        print("  Invalid choice. Please run the script again and enter 1 or 2.")
+    if choice not in ("1", "2", "3"):
+        print("  Invalid choice. Please run the script again and enter 1, 2, or 3.")
         sys.exit(1)
 
-    # ── Tenant ────────────────────────────────────────────────────────────────
     print()
     print("  Enter your Frontier tenant domain")
     print("  (e.g. yourcompany.onmicrosoft.com  or  contoso.onmicrosoft.com)")
@@ -354,17 +509,15 @@ def main():
     tenant_id = resolve_tenant(domain)
     print_ok(f"Tenant ID: {tenant_id}")
 
-    # ── Track 1 ───────────────────────────────────────────────────────────────
     if choice == "1":
         print()
         name = input("  Blueprint display name: ").strip()
         if not name:
             print("  Display name cannot be empty.")
             sys.exit(1)
-        result = create_blueprint(tenant_id, name)
-        print_blueprint_result(result)
+        bp = create_blueprint(tenant_id, name)
+        print_blueprint_result(bp)
 
-    # ── Track 2 ───────────────────────────────────────────────────────────────
     elif choice == "2":
         print()
         bp_app_id = input("  Blueprint App ID (Client ID): ").strip()
@@ -376,8 +529,34 @@ def main():
         if not agent_name:
             print("  Agent name cannot be empty.")
             sys.exit(1)
-        result = create_agent_identity(tenant_id, bp_app_id, agent_name)
-        print_agent_result(result)
+        ag = create_agent_identity(tenant_id, bp_app_id, agent_name)
+        print_agent_result(ag)
+
+    elif choice == "3":
+        print()
+        bp_name = input("  Blueprint display name: ").strip()
+        if not bp_name:
+            print("  Blueprint display name cannot be empty.")
+            sys.exit(1)
+        print()
+        agent_name = input("  Agent Identity display name: ").strip()
+        if not agent_name:
+            print("  Agent name cannot be empty.")
+            sys.exit(1)
+
+        # Single sign-in → create both
+        bp = create_blueprint(tenant_id, bp_name)
+        print_blueprint_result(bp)
+
+        ag = create_agent_identity_from_credentials(
+            tenant_id        = tenant_id,
+            blueprint_app_id = bp["blueprint_app_id"],
+            blueprint_secret = bp["blueprint_secret"],
+            sponsor_user_id  = bp["sponsor_user_id"],
+            display_name     = agent_name,
+            blueprint_name   = bp["display_name"],
+        )
+        print_both_result(bp, ag)
 
 
 if __name__ == "__main__":
